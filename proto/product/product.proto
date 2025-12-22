@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package product;
+
+// Go package where generated code will live
+option go_package = "observability_project/proto/product";
+
+// ProductService defines the gRPC service for product operations
+service ProductService {
+  // CreateProduct creates a new product (stored in Redis)
+  rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse);
+
+  // GetProduct retrieves a product by ID from cache
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+
+  // ListProducts returns all products
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+
+  // GetUserRecentProducts gets products recently viewed by a user
+  rpc GetUserRecentProducts(GetUserRecentProductsRequest) returns (GetUserRecentProductsResponse);
+}
+
+// Message definitions
+
+message Product {
+  string id = 1;           // Using string for Redis keys
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  int32 stock = 5;
+}
+
+message CreateProductRequest {
+  string name = 1;
+  string description = 2;
+  double price = 3;
+  int32 stock = 4;
+}
+
+message CreateProductResponse {
+  Product product = 1;
+  string error = 2;
+}
+
+message GetProductRequest {
+  string product_id = 1;
+}
+
+message GetProductResponse {
+  Product product = 1;
+  string error = 2;
+}
+
+message ListProductsRequest {
+  // Empty for now
+}
+
+message ListProductsResponse {
+  repeated Product products = 1;
+  string error = 2;
+}
+
+message GetUserRecentProductsRequest {
+  int64 user_id = 1;
+}
+
+message GetUserRecentProductsResponse {
+  repeated Product products = 1;
+  string error = 2;
+}

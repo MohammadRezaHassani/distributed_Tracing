@@ -1,0 +1,129 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database for User Service
+  postgres:
+    image: postgres:16-alpine
+    container_name: observability-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: users_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - observability-net
+
+  # Redis cache for Product Service
+  redis:
+    image: redis:7-alpine
+    container_name: observability-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - observability-net
+
+  # User Service (gRPC server with PostgreSQL)
+  user-service:
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
+    container_name: observability-user-service
+    environment:
+      DATABASE_URL: "postgres://postgres:postgres@postgres:5432/users_db?sslmode=disable"
+      GRPC_PORT: "50051"
+    ports:
+      - "50051:50051"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - observability-net
+    restart: on-failure
+
+  # Product Service (gRPC server with Redis)
+  product-service:
+    build:
+      context: .
+      dockerfile: product-service/Dockerfile
+    container_name: observability-product-service
+    environment:
+      REDIS_ADDR: "redis:6379"
+      REDIS_PASSWORD: ""
+      GRPC_PORT: "50052"
+    ports:
+      - "50052:50052"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - observability-net
+    restart: on-failure
+
+  # API Gateway (HTTP server + gRPC client)
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: observability-api-gateway
+    environment:
+      HTTP_PORT: "8080"
+      USER_SERVICE_ADDR: "user-service:50051"
+      PRODUCT_SERVICE_ADDR: "product-service:50052"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - user-service
+      - product-service
+    networks:
+      - observability-net
+    restart: on-failure
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.52
+    container_name: observability-jaeger
+    ports:
+      - "16686:16686"  # Jaeger UI (we won't use this much, Grafana is our main UI)
+      - "4317:4317"
+      - "4318:4318"    # OTLP HTTP receiver (our services will send traces here)
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    networks:
+      - observability-net
+
+  grafana:
+      image: grafana/grafana:latest
+      container_name: observability-grafana
+      ports:
+        - "3000:3000"    # Grafana UI (main interface we'll use)
+      environment:
+        - GF_AUTH_ANONYMOUS_ENABLED=true
+        - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+        - GF_AUTH_DISABLE_LOGIN_FORM=true
+      volumes:
+        - grafana-data:/var/lib/grafana
+      networks:
+        - observability-net
+      depends_on:
+        - jaeger
+
+networks:
+  observability-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  grafana-data:  # Add this to the volumes section
+

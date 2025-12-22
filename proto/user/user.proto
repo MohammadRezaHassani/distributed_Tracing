@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package user;
+
+// Go package where generated code will live
+option go_package = "observability_project/proto/user";
+
+// UserService defines the gRPC service for user operations
+service UserService {
+  // CreateUser creates a new user in the database
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+
+  // GetUser retrieves a user by ID
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+
+  // ListUsers returns all users (with pagination in the future)
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+}
+
+// Message definitions
+
+message User {
+  int64 id = 1;
+  string email = 2;
+  string name = 3;
+  int64 created_at = 4;  // Unix timestamp
+}
+
+message CreateUserRequest {
+  string email = 1;
+  string name = 2;
+}
+
+message CreateUserResponse {
+  User user = 1;
+  string error = 2;  // Empty if successful
+}
+
+message GetUserRequest {
+  int64 user_id = 1;
+}
+
+message GetUserResponse {
+  User user = 1;
+  string error = 2;
+}
+
+message ListUsersRequest {
+  // Empty for now, could add pagination later
+}
+
+message ListUsersResponse {
+  repeated User users = 1;  // "repeated" = array/slice
+  string error = 2;
+}
